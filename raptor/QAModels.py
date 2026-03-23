@@ -18,6 +18,69 @@ class BaseQAModel(ABC):
         pass
 
 
+class QwenQAModel(BaseQAModel):
+    def __init__(self, model="qwen3.5-plus", api_key=None):
+        """
+        Initializes the Qwen model with the specified model version.
+
+        Args:
+            model (str, optional): The Qwen model version to use for QA. Defaults to "qwen3.5-plus".
+            api_key (str, optional): The DashScope API key. If not provided, uses DASHSCOPE_API_KEY environment variable.
+        """
+        self.model = model
+        self.api_key = api_key or os.environ.get("DASHSCOPE_API_KEY")
+        
+        # 使用阿里云 DashScope 的 OpenAI 兼容端点
+        self.client = OpenAI(
+            api_key=self.api_key,
+            base_url="https://dashscope.aliyuncs.com/compatible-mode/v1"
+        )
+
+    @retry(wait=wait_random_exponential(min=1, max=20), stop=stop_after_attempt(6))
+    def _attempt_answer_question(
+        self, context, question, max_tokens=150, stop_sequence=None
+    ):
+        """
+        Generates an answer to the given question using the Qwen model.
+
+        Args:
+            context (str): The context to use for answering the question.
+            question (str): The question to answer.
+            max_tokens (int, optional): The maximum number of tokens in the generated answer. Defaults to 150.
+            stop_sequence (str, optional): The sequence at which to stop generation. Defaults to None.
+
+        Returns:
+            str: The generated answer.
+        """
+        response = self.client.chat.completions.create(
+            model=self.model,
+            messages=[
+                {"role": "system", "content": "You are Question Answering Portal"},
+                {
+                    "role": "user",
+                    "content": f"Given Context: {context} Give the best full answer amongst the option to question {question}",
+                },
+            ],
+            temperature=0,
+            max_tokens=max_tokens,
+            stop=stop_sequence,
+        )
+
+        return response.choices[0].message.content.strip()
+
+    @retry(wait=wait_random_exponential(min=1, max=20), stop=stop_after_attempt(6))
+    def answer_question(self, context, question, max_tokens=150, stop_sequence=None):
+
+        try:
+            return self._attempt_answer_question(
+                context, question, max_tokens=max_tokens, stop_sequence=stop_sequence
+            )
+        except Exception as e:
+            print(e)
+            return ""
+
+
+
 class GPT3QAModel(BaseQAModel):
     def __init__(self, model="text-davinci-003"):
         """
@@ -183,3 +246,5 @@ class UnifiedQAModel(BaseQAModel):
         input_string = question + " \\n " + context
         output = self.run_model(input_string)
         return output[0]
+
+
