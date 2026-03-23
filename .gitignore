@@ -31,3 +31,13 @@ finetuning_ckpts/
 assertion.log
 *.log
 *.db
+
+# PDF parsing and images
+downloaded_images/
+*.pdf
+images/
+image_index.json
+parsed_*.md
+demo/images/
+demo/*.md
+demo/*.json
